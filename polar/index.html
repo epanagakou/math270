@@ -175,7 +175,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 max(3vw,16px) 24px;color:var(--m
         <h2>Same point, other names</h2>
         <p class="hint">Tap a name to watch it land on the same point.</p>
         <div id="names"></div>
-        <button type="button" class="btn" id="names-all" disabled>Show all on the board</button>
+        <button type="button" class="btn" id="names-all" disabled>Show other names on the board</button>
       </div>
     </div>
 
@@ -571,13 +571,13 @@ function readout(v) {
   $('#names').innerHTML = S.names.slice(0, 2).map(row).join('') + '<p class="sub">With one more turn:</p>' + S.names.slice(2).map((n, i) => row(n, i + 2)).join('');
   $('#names-all').disabled = false;
 }
-function setAllBtn(on) { S.allOn = on; const b = $('#names-all'); b.textContent = on ? 'Hide the names' : 'Show all on the board'; b.setAttribute('aria-pressed', String(on)); }
-/* Only on a press: play each other name in turn (at the chosen speed), then leave the names box.
-   A second press, during the sequence or after it, or any new plot, stops it and hides the names. */
+function setAllBtn(on) { S.allOn = on; const b = $('#names-all'); b.textContent = on ? 'Hide the names' : 'Show other names on the board'; b.setAttribute('aria-pressed', String(on)); }
+/* Only on a press: play the two names from the class key in turn (at the chosen speed), then leave a box with
+   the three names. A second press, during the sequence or after it, or any new plot, stops it and hides the names. */
 async function toggleAll() {
   const main = S.ex;
   if (S.allOn) { showFinal(main.r, main.th, {legs: S.legs}); return; }
-  const list = otherNames(main.r, main.th); if (!list.length) return;
+  const list = otherNames(main.r, main.th).slice(0, 2); if (!list.length) return;
   const anchor = pt(main.r, main.th), k = SPEEDS[S.speed], all = [[main.r, main.th], ...list];
   setAllBtn(true); revealBoard();
   for (let i = 0; i < list.length; i++) {
@@ -587,7 +587,7 @@ async function toggleAll() {
   }
   showFinal(main.r, main.th, {legs: S.legs,
     stack: () => all.map((n, i) => i ? ['= ', ...pairParts(n[0], n[1])] : pairParts(n[0], n[1])),
-    final: () => `All five names land on the same point: ${all.map(n => pairH(n[0], n[1])).join(', ')}.`});
+    final: () => `These three names land on the same point: ${pairH(...all[0])}, ${pairH(...all[1])} and ${pairH(...all[2])}.`});
   if (k) { scene.fade = 0; tween(450, t => { scene.fade = t; }, tok); }
 }
 function sliderOut() { $('#sl-r-out').innerHTML = rH($('#sl-r').value / 4); $('#sl-t-out').innerHTML = thH($('#sl-t').value * PI / 12); }
