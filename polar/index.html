@@ -453,18 +453,27 @@ function pointLabel(px, py, parts, col = '#ffffff', k = 1.08) {
   const y = Math.max(size, Math.min(W - size, Y(py) - uy * size * 1.3));
   drawParts(parts, left, y, {size, color: col});
 }
-function drawStack(px, py, lines) {
+/* The names box sits out toward the edge in the point's direction (or to one side if that would cover the point),
+   with a dashed leader back to the point. */
+function drawStack(px, py, lines, a) {
   const size = fs * .95, lh = size * 2.1, pad = size * .6;
   const w = Math.max(...lines.map(l => measure(l, size))) + 2 * pad, h = lines.length * lh + pad;
-  let left = px >= 0 ? X(px) + 18 * u : X(px) - 18 * u - w;
-  if (left + w > W - 4) left = X(px) - 18 * u - w;
-  if (left < 4) left = X(px) + 18 * u;
-  left = Math.max(4, Math.min(W - 4 - w, left));
-  const top = Math.max(4, Math.min(W - 4 - h, Y(py) - h / 2));
-  ctx.save(); ctx.fillStyle = rgba(C.bg, .9); ctx.strokeStyle = rgba(C.teal, .6); ctx.lineWidth = 1.5 * u; ctx.beginPath();
-  if (ctx.roundRect) ctx.roundRect(left, top, w, h, 8 * u); else ctx.rect(left, top, w, h);
-  ctx.fill(); ctx.stroke(); ctx.restore();
-  lines.forEach((l, i) => drawParts(l, left + pad, top + pad / 2 + lh * (i + .5), {size, color: i ? C.teal : '#ffffff'}));
+  const P = {x: X(px), y: Y(py)}, L = Math.hypot(px, py);
+  const ux = L > 1e-6 ? px / L : Math.SQRT1_2, uy = L > 1e-6 ? py / L : Math.SQRT1_2;
+  const place = (dx, dy, rad) => ({left: Math.max(6, Math.min(W - 6 - w, X(dx * rad) - w / 2)), top: Math.max(6, Math.min(W - 6 - h, Y(dy * rad) - h / 2))});
+  const m = 16 * u, clear = b => P.x < b.left - m || P.x > b.left + w + m || P.y < b.top - m || P.y > b.top + h + m;
+  let b = null;
+  for (const [dx, dy, rad] of [[ux, uy, Math.max(L + 2, 3.2)], [-uy, ux, 3.2], [uy, -ux, 3.2], [-ux, -uy, 3.2]]) { const t = place(dx, dy, rad); if (clear(t)) { b = t; break; } }
+  if (!b) b = place(ux, uy, 3.2);
+  const nx = Math.max(b.left, Math.min(b.left + w, P.x)), ny = Math.max(b.top, Math.min(b.top + h, P.y));
+  ctx.save(); ctx.globalAlpha = a;
+  ctx.strokeStyle = rgba(C.teal, .8); ctx.lineWidth = 1.6 * u; ctx.setLineDash([5 * u, 4 * u]);
+  ctx.beginPath(); ctx.moveTo(P.x, P.y); ctx.lineTo(nx, ny); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = rgba(C.bg, .92); ctx.strokeStyle = rgba(C.teal, .7); ctx.lineWidth = 1.5 * u; ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(b.left, b.top, w, h, 8 * u); else ctx.rect(b.left, b.top, w, h);
+  ctx.fill(); ctx.stroke();
+  lines.forEach((l, i) => drawParts(l, b.left + pad, b.top + pad / 2 + lh * (i + .5), {size, color: i ? C.teal : '#ffffff'}));
+  ctx.restore();
 }
 function draw() {
   if (!W) return;
@@ -488,7 +497,7 @@ function draw() {
   if (s.done && s.legs && r !== 0) legs(px, py);
   if (s.walk > 0 && r !== 0) line(0, 0, px, py, r > 0 ? C.blue : C.red, 5 * u);
   arrowPx(X(0), Y(0), X(Math.cos(phi)), Y(Math.sin(phi)), C.yellow, 3.5 * u);
-  if (s.done) { dot({x: px, y: py}, '#ffffff', 7 * u, true); if (s.stack) drawStack(px, py, s.stack()); else pointLabel(px, py, pairParts(r, th)); }
+  if (s.done) { dot({x: px, y: py}, '#ffffff', 7 * u, true); if (s.stack) drawStack(px, py, s.stack(), s.fade ?? 1); else pointLabel(px, py, pairParts(r, th)); }
   else if (s.walk > 0) { arrowPx(X(px), Y(py), X(px + .55 * ca), Y(py + .55 * sa), C.yellow, 2.5 * u); dot({x: px, y: py}, '#ffffff', 6.5 * u, true); }
   else dot({x: 0, y: 0}, '#ffffff', 5.5 * u);
 }
@@ -510,10 +519,11 @@ function tween(ms, fn, my) {
   });
 }
 function finalScene(r, th, o = {}) { return {r, th, turn: 1, opp: r < 0 ? 1 : 0, walk: 1, done: true, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null, stack: o.stack || null, cap: o.final || null}; }
-function showFinal(r, th, o = {}) { tok++; scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw(); }
+function showFinal(r, th, o = {}) { tok++; setAllBtn(!!o.stack); scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw(); }
 async function play(r, th, o = {}) {
   const my = ++tok, k = SPEEDS[S.speed];
   if (!k) { showFinal(r, th, o); return true; }
+  setAllBtn(false);
   scene = {r, th, turn: 0, opp: 0, walk: 0, done: false, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null};
   say(capStart());
   if (!await tween(500 * k, () => {}, my)) return false;
@@ -561,32 +571,31 @@ function readout(v) {
   $('#names').innerHTML = S.names.slice(0, 2).map(row).join('') + '<p class="sub">With one more turn:</p>' + S.names.slice(2).map((n, i) => row(n, i + 2)).join('');
   $('#names-all').disabled = false;
 }
-async function showAll() {
-  const main = S.ex, list = otherNames(main.r, main.th); if (!list.length) return;
-  const anchor = pt(main.r, main.th), k = SPEEDS[S.speed];
-  revealBoard();
-  for (let i = 0; i < list.length; i++) {
-    const [r, th] = list[i];
-    if (!await play(r, th, {anchor, final: () => `Name ${i + 1} of ${list.length}: ${pairH(r, th)} lands on the same point as ${pairH(main.r, main.th)}.`})) return;
-    if (k && !await tween(1000 * k, () => {}, tok)) return;
-  }
+function setAllBtn(on) { const b = $('#names-all'); b.textContent = on ? 'Hide the names' : 'Show all on the board'; b.setAttribute('aria-pressed', String(on)); }
+/* The names box appears only when the button is pressed; a second press, or any new plot, hides it. */
+function toggleAll() {
+  const main = S.ex;
+  if (scene.done && scene.stack) { showFinal(main.r, main.th, {legs: S.legs}); return; }
+  const list = otherNames(main.r, main.th); if (!list.length) return;
   const all = [[main.r, main.th], ...list];
+  revealBoard();
   showFinal(main.r, main.th, {legs: S.legs,
     stack: () => all.map((n, i) => i ? ['= ', ...pairParts(n[0], n[1])] : pairParts(n[0], n[1])),
-    final: () => `All five names land on the same point: ${all.map(n => pairH(n[0], n[1])).join(', ')}.`});
+    final: () => `All five names of this point: ${all.map(n => pairH(n[0], n[1])).join(', ')}.`});
+  if (SPEEDS[S.speed]) { scene.fade = 0; tween(450, t => { scene.fade = t; }, tok); }
 }
 function sliderOut() { $('#sl-r-out').innerHTML = rH($('#sl-r').value / 4); $('#sl-t-out').innerHTML = thH($('#sl-t').value * PI / 12); }
 function syncSliders() { $('#sl-r').value = Math.max(-16, Math.min(16, Math.round(S.ex.r * 4))); $('#sl-t').value = Math.max(-24, Math.min(24, Math.round(S.ex.th / PI * 12))); sliderOut(); }
 async function plotExplore(v) {
   if (!v) return;
   S.ex = v; syncSliders(); readout(null); revealBoard();
-  if (await play(v.r, v.th, {legs: S.legs, final: () => capDone(v.r, v.th, true)})) readout(v);
+  if (await play(v.r, v.th, {legs: S.legs})) readout(v);
 }
 function fromSliders() {
   S.ex = {r: $('#sl-r').value / 4, th: $('#sl-t').value * PI / 12};
   $('#ex-r').value = rTxt(S.ex.r); $('#ex-th').value = thTxt(S.ex.th); $('#ex-err').textContent = '';
   const {r, th} = S.ex;
-  sliderOut(); showFinal(r, th, {legs: S.legs, final: () => capDone(r, th, true)}); readout(S.ex);
+  sliderOut(); showFinal(r, th, {legs: S.legs}); readout(S.ex);
 }
 
 /* ---------- where does it land? ---------- */
@@ -688,7 +697,7 @@ async function nameShow() {
 function setMode(m) {
   S.mode = m;
   for (const id of ['explore', 'land', 'name']) { $('#t-' + id).setAttribute('aria-selected', String(id === m)); $('#p-' + id).hidden = id !== m; }
-  if (m === 'explore') { const {r, th} = S.ex; showFinal(r, th, {legs: S.legs, final: () => capDone(r, th, true)}); readout(S.ex); }
+  if (m === 'explore') { showFinal(S.ex.r, S.ex.th, {legs: S.legs}); readout(S.ex); }
   else if (m === 'land') newLand();
   else newName();
 }
@@ -729,7 +738,7 @@ document.addEventListener('click', e => {
     play(r, th, {anchor: pt(main.r, main.th), final: () => `${pairH(r, th)} lands on the same point as ${pairH(main.r, main.th)}.`});
   }
 });
-$('#names-all').onclick = showAll;
+$('#names-all').onclick = toggleAll;
 $('#land-check').onclick = landCheck;
 $('#land-next').onclick = newLand;
 $('#land-show').onclick = landShow;
