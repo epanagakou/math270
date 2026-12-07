@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Polar Coordinates Explorer</title>
+<style>
+/* VOICE everyday learning: calm, exact, one step at a time
+   IDEA a 3Blue1Brown-style math animation: black stage, glowing coloured strokes, Computer Modern lettering
+   PICTURE the polar grid, large; an arrow turns to θ, then a dot walks r units (backward through the pole when r < 0)
+   COLOUR near-black ground, white ink; yellow angle, blue forward, red backward, pink x, green y, teal other names, gold guesses
+   TYPE KaTeX_Main / KaTeX_Math (Computer Modern) for math and titles, system sans for controls
+   LAYOUT laptop and projector: narration over the board on the left, panel on the right; phone: title, narration, board, controls */
+:root{color-scheme:dark;--bg:#0c0d10;--panel:#14171c;--well:#0f1115;--line:#2a2f38;--edge:#3b424d;--ink:#ececec;--mute:#a3abb5;--yellow:#f4d345;--blue:#58c4dd;--red:#fc6255;--green:#83c167;--pink:#e07bd8;--teal:#5cd0b3;--gold:#f0ac5f;
+--math:"KaTeX_Main","KaTeX_Math","Latin Modern Roman","CMU Serif","Cambria Math",Cambria,"Times New Roman",serif;
+--ui:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--bw:max(340px,calc(100vh - 215px))}
+@supports(height:100svh){:root{--bw:max(340px,calc(100svh - 215px))}}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 var(--ui);overflow-x:clip}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;max-width:1500px;margin:0 auto;padding:16px max(3vw,16px) 6px}
+h1{font:400 clamp(28px,3.2vw,42px)/1.05 var(--math);letter-spacing:-.01em;margin:0}
+.sub{margin:6px 0 0;color:var(--mute)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--edge);border-radius:10px;overflow:hidden}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--mute);font:15px var(--ui)}
+.seg button[aria-pressed=true]{background:#262c36;color:var(--ink)}
+.sel{display:inline-flex;align-items:center;gap:8px;color:var(--mute);font-size:15px}
+select{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--edge);background:var(--panel);color:var(--ink);font:16px var(--ui)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,390px);gap:16px 28px;align-items:start;max-width:1500px;margin:0 auto;padding:4px max(3vw,16px) 20px}
+.left{display:flex;flex-direction:column;align-items:center;gap:8px}
+.say{width:min(100%,var(--bw));min-height:2.9em;font:clamp(17px,1.45vw,23px)/1.45 var(--math);margin:0}
+.boardwrap{position:relative;width:min(100%,var(--bw));aspect-ratio:1/1}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:12px;touch-action:manipulation}
+.legend{width:min(100%,var(--bw));display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--mute);font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+.sw{display:inline-block;width:22px;height:4px;border-radius:2px}
+.sw.y{background:var(--yellow)}.sw.b{background:var(--blue)}.sw.p{background:var(--pink)}.sw.g{background:var(--green)}
+.sw.r{background:repeating-linear-gradient(90deg,var(--red) 0 7px,transparent 7px 11px)}
+.panel{display:flex;flex-direction:column;gap:14px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tabs button{min-height:48px;padding:6px 8px;border-radius:10px;border:1px solid var(--edge);background:transparent;color:var(--mute);font:15px/1.2 var(--ui)}
+.tabs button[aria-selected=true]{background:var(--ink);border-color:var(--ink);color:#0c0d10;font-weight:600}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.card h2{font:400 20px/1.2 var(--math);margin:0 0 8px}
+.card p{margin:0 0 8px}
+.hint{color:var(--mute);font-size:15px}
+.fields{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:10px;margin:10px 0}
+.fld{display:flex;align-items:center;gap:8px}
+.fld label{font:21px var(--math);white-space:nowrap}
+.fld input{flex:1;width:100%;height:50px;padding:0 10px;border-radius:10px;border:1px solid var(--edge);background:var(--well);color:var(--ink);font:21px var(--math)}
+.fld input:focus{border-color:var(--yellow)}
+.pi{flex:none;width:46px;height:50px;border-radius:10px;border:1px solid var(--edge);background:#1b1f26;color:var(--yellow);font:22px var(--math)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btn{min-height:46px;padding:0 16px;border-radius:10px;border:1px solid var(--edge);background:transparent;color:var(--ink);font:16px var(--ui)}
+.btn:hover{border-color:var(--mute)}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:#0b0c0f;font-weight:600;flex:1}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.err{color:var(--red);font-size:15px;min-height:0;margin:6px 0 0!important}
+.err:empty{display:none}
+.sl{display:grid;grid-template-columns:4.6em minmax(0,1fr) 4.2em;align-items:center;gap:10px;margin-top:2px}
+.sl label{color:var(--mute);font-size:15px}
+.sl output{font:19px var(--math);text-align:right;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:50%;border:3px solid var(--bg);background:var(--c)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;border:3px solid var(--bg);background:var(--c)}
+#sl-r{--c:var(--blue)}#sl-t{--c:var(--yellow)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.chip{min-height:46px;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--well);color:var(--ink);font:18px var(--math);white-space:nowrap}
+.chip:hover{border-color:var(--mute)}
+.chip b{font:600 13px var(--ui);color:var(--mute);margin-right:6px}
+.eq{font:19px/2 var(--math);margin:2px 0!important}
+.eq b{font-weight:400;color:#fff}
+.v{font-family:"KaTeX_Math","Latin Modern Math","Cambria Math","Times New Roman",serif;font-style:italic}
+.v.x{color:var(--pink)}.v.y{color:var(--green)}
+.tick{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:15px;margin-top:6px;min-height:44px}
+.tick input{width:20px;height:20px;accent-color:var(--blue)}
+.name{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:50px;margin-top:8px;padding:6px 12px;border-radius:10px;border:1px solid var(--line);background:var(--well);color:var(--ink);font:19px var(--math);text-align:left}
+.name:hover{border-color:var(--teal)}
+.name small{font:14px var(--ui);color:var(--teal);white-space:nowrap}
+.big{font:clamp(22px,2vw,28px)/1.35 var(--math);margin:4px 0 8px!important}
+.fb{font:18px/1.5 var(--math);margin:12px 0 0!important;min-height:1.5em}
+.fb.good{color:var(--green)}.fb.bad{color:var(--gold)}
+.score{color:var(--mute);font-size:15px;margin:8px 0 0!important}
+.fr{position:relative;display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;font-size:.78em;line-height:1.12;margin:0 .1em}
+.fr>span:first-child{border-bottom:.07em solid currentColor;padding:0 .14em}
+.fr>span:nth-child(2){padding:0 .14em}
+.ov{border-top:.07em solid currentColor;padding-top:.04em}
+.nw{white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+footer{max-width:1500px;margin:0 auto;padding:0 max(3vw,16px) 24px;color:var(--mute);font-size:14px}
+@media(max-width:980px){:root{--bw:640px}.stage{grid-template-columns:minmax(0,1fr)}.top{align-items:flex-start}}
+@media(max-width:420px){.fields{grid-template-columns:minmax(0,1fr)}.seg button{padding:0 10px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Polar coordinates</h1>
+    <p class="sub">Type <i class="v">r</i> and <i class="v">θ</i>, then watch where the point lands.</p>
+  </div>
+  <div class="opts">
+    <div class="seg" role="group" aria-label="Angle units">
+      <button type="button" id="u-rad" aria-pressed="true">Radians</button>
+      <button type="button" id="u-deg" aria-pressed="false">Degrees</button>
+    </div>
+    <label class="sel" for="speed">Speed
+      <select id="speed">
+        <option value="slow">Slow</option>
+        <option value="normal">Normal</option>
+        <option value="fast">Fast</option>
+        <option value="instant">No animation</option>
+      </select>
+    </label>
+    <button type="button" class="btn" id="fs">Full screen</button>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="left" aria-label="Board">
+    <p class="say" id="say" aria-live="polite"></p>
+    <div class="boardwrap" id="boardwrap"><canvas id="board" tabindex="0" role="img" aria-label="Polar grid"></canvas></div>
+    <div class="legend" aria-hidden="true">
+      <span><i class="sw y"></i>angle θ</span>
+      <span><i class="sw b"></i>walk forward (r &gt; 0)</span>
+      <span><i class="sw r"></i>walk backward (r &lt; 0)</span>
+      <span><i class="sw p"></i>x</span>
+      <span><i class="sw g"></i>y</span>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="tabs" role="tablist" aria-label="Mode">
+      <button type="button" role="tab" id="t-explore" aria-selected="true">Explore</button>
+      <button type="button" role="tab" id="t-land" aria-selected="false">Where does it land?</button>
+      <button type="button" role="tab" id="t-name" aria-selected="false">Name the point</button>
+    </div>
+
+    <div id="p-explore">
+      <div class="card">
+        <h2>Plot a point</h2>
+        <p class="hint">Type <i class="v">r</i> and <i class="v">θ</i> (for example −2 and 3pi/4), or pick a point below.</p>
+        <div class="fields">
+          <div class="fld"><label for="ex-r"><i class="v">r</i> =</label><input id="ex-r" autocomplete="off" spellcheck="false" value="−2"></div>
+          <div class="fld"><label for="ex-th"><i class="v">θ</i> =</label><input id="ex-th" autocomplete="off" spellcheck="false" value="π/3"><button type="button" class="pi" data-for="ex-th" aria-label="Insert pi">π</button></div>
+        </div>
+        <div class="btns"><button type="button" class="btn primary" id="ex-go">Plot it</button><button type="button" class="btn" id="ex-again">Replay</button></div>
+        <p class="err" id="ex-err" role="alert"></p>
+        <div class="sl"><label for="sl-r">Drag <i class="v">r</i></label><input type="range" id="sl-r" min="-16" max="16" step="1"><output id="sl-r-out" for="sl-r"></output></div>
+        <div class="sl"><label for="sl-t">Drag <i class="v">θ</i></label><input type="range" id="sl-t" min="-24" max="24" step="1"><output id="sl-t-out" for="sl-t"></output></div>
+      </div>
+      <div class="card">
+        <h2>Points from class</h2>
+        <div class="chips" id="chips-class"></div>
+        <h2>More to try</h2>
+        <div class="chips" id="chips-more"></div>
+      </div>
+      <div class="card">
+        <h2>In <i class="v x">x</i> and <i class="v y">y</i></h2>
+        <div id="readout"></div>
+        <label class="tick"><input type="checkbox" id="legs" checked> Show <i class="v x">x</i> and <i class="v y">y</i> on the board</label>
+      </div>
+      <div class="card">
+        <h2>Same point, other names</h2>
+        <p class="hint">Tap a name to watch it land on the same point.</p>
+        <div id="names"></div>
+      </div>
+    </div>
+
+    <div id="p-land" hidden>
+      <div class="card">
+        <h2>Where does it land?</h2>
+        <p class="big" id="land-q"></p>
+        <p class="hint">Tap the board where you think the point lands (or use the arrow keys), then press Check.</p>
+        <div class="btns"><button type="button" class="btn primary" id="land-check" disabled>Check</button><button type="button" class="btn" id="land-next">New point</button><button type="button" class="btn" id="land-show">Show me</button></div>
+        <p class="fb" id="land-fb" aria-live="polite"></p>
+        <p class="score" id="land-score"></p>
+      </div>
+    </div>
+
+    <div id="p-name" hidden>
+      <div class="card">
+        <h2>Name the point</h2>
+        <p class="hint">Give polar coordinates for the teal point on the board.</p>
+        <p class="big" id="name-rule"></p>
+        <div class="fields">
+          <div class="fld"><label for="nm-r"><i class="v">r</i> =</label><input id="nm-r" autocomplete="off" spellcheck="false"></div>
+          <div class="fld"><label for="nm-th"><i class="v">θ</i> =</label><input id="nm-th" autocomplete="off" spellcheck="false"><button type="button" class="pi" data-for="nm-th" aria-label="Insert pi">π</button></div>
+        </div>
+        <div class="btns"><button type="button" class="btn primary" id="name-check">Check</button><button type="button" class="btn" id="name-next">New point</button><button type="button" class="btn" id="name-show">Show an answer</button></div>
+        <p class="err" id="name-err" role="alert"></p>
+        <p class="fb" id="name-fb" aria-live="polite"></p>
+        <p class="score" id="name-score"></p>
+      </div>
+    </div>
+  </aside>
+</main>
+<footer>MATH 270 · Section 12.2, Polar coordinates</footer>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const PI = Math.PI, TAU = 2 * PI, RMAX = 4, HALF = 4.95;
+const SPEEDS = {slow: 1.8, normal: 1, fast: 0.5, instant: 0};
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const S = {mode: 'explore', unit: 'rad', speed: reduce ? 'instant' : 'normal', legs: true, ex: {r: -2, th: PI / 3}, names: []};
+const C = {};
+const cv = $('#board'), ctx = cv.getContext('2d');
+let W = 0, sc = 60, cx = 0, cy = 0, fs = 16, u = 1, tok = 0;
+let scene = {r: null};
+
+/* ---------- numbers ---------- */
+const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
+const minus = s => String(s).replace(/-/g, '−');
+function numStr(x, dp = 2) { let v = Number(x.toFixed(dp)); if (Object.is(v, -0)) v = 0; return minus(v); }
+function ratApprox(x, maxQ = 12) { for (let q = 1; q <= maxQ; q++) { const p = Math.round(x * q); if (Math.abs(p - x * q) < 1e-9) return [p, q]; } return null; }
+function exactR(r) { for (const m of [1, 2, 3]) { const t = ratApprox(r / Math.sqrt(m)); if (t) return {p: t[0], q: t[1], m}; } return null; }
+function piFrac(th) { const t = th / PI; for (let d = 1; d <= 24; d++) { const k = Math.round(t * d); if (Math.abs(k - t * d) < 1e-9) return [k, d]; } return null; }
+function special12(th) { const t = th / PI * 12, k = Math.round(t); return Math.abs(k - t) < 1e-9 && (k % 2 === 0 || k % 3 === 0) ? k : null; }
+const Q1 = {0: [1, 1, 1], 2: [1, 3, 2], 3: [1, 2, 2], 4: [1, 1, 2], 6: [0, 1, 1]};
+function exactCos(k12) {
+  const k = ((k12 % 24) + 24) % 24; let sign = 1, ref;
+  if (k <= 6) ref = k; else if (k <= 12) { ref = 12 - k; sign = -1; } else if (k <= 18) { ref = k - 12; sign = -1; } else ref = 24 - k;
+  const v = Q1[ref]; if (!v) return null;
+  return {s: v[0] === 0 ? 0 : sign, a: v[0], b: v[1], c: v[2]};
+}
+const exactSin = k12 => exactCos(6 - k12);
+function exactProd(er, ec) {
+  if (!er || !ec) return null;
+  if (ec.s === 0 || er.p === 0) return {s: 0, a: 0, b: 1, c: 1};
+  let s = Math.sign(er.p) * ec.s, a = Math.abs(er.p) * ec.a, b = er.m * ec.b, c = er.q * ec.c;
+  for (let f = 2; f * f <= b; f++) while (b % (f * f) === 0) { b /= f * f; a *= f; }
+  const g = gcd(a, c); return {s, a: a / g, b, c: c / g};
+}
+const pt = (r, th) => ({x: r * Math.cos(th), y: r * Math.sin(th)});
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- math as parts: strings and {n, d} fractions ---------- */
+function exactParts(e) {
+  if (!e.s) return ['0'];
+  const top = (e.a === 1 && e.b > 1 ? '' : String(e.a)) + (e.b > 1 ? '√' + e.b : '');
+  if (e.c === 1) return [(e.s < 0 ? '−' : '') + top];
+  return e.s < 0 ? ['−', {n: top, d: String(e.c)}] : [{n: top, d: String(e.c)}];
+}
+function rParts(r) {
+  const e = exactR(r); if (!e) return [numStr(r)];
+  if (e.m === 1 && e.q > 1 && [2, 4, 5, 8, 10].includes(e.q)) return [numStr(r, 3)];
+  return exactParts({s: Math.sign(e.p), a: Math.abs(e.p), b: e.m, c: e.q});
+}
+function thParts(th) {
+  if (S.unit === 'deg') return [numStr(th * 180 / PI) + '°'];
+  const f = piFrac(th); if (!f) return [numStr(th, 3)];
+  const [k, d] = f; if (!k) return ['0'];
+  const n = (Math.abs(k) === 1 ? '' : Math.abs(k)) + 'π';
+  if (d === 1) return [(k < 0 ? '−' : '') + n];
+  return k < 0 ? ['−', {n, d: String(d)}] : [{n, d: String(d)}];
+}
+const pairParts = (r, th) => ['(', ...rParts(r), ', ', ...thParts(th), ')'];
+const sqH = s => String(s).replace(/√(\d+)/g, '√<span class="ov">$1</span>');
+const F = (n, d) => `<span class="fr"><span aria-hidden="true">${sqH(n)}</span><span aria-hidden="true">${d}</span><span class="sr">${n}/${d}</span></span>`;
+const H = parts => parts.map(p => typeof p === 'string' ? sqH(p) : F(p.n, p.d)).join('');
+const T = parts => parts.map(p => typeof p === 'string' ? p : p.n + '/' + p.d).join('');
+const rH = r => H(rParts(r)), thH = th => H(thParts(th));
+const pairH = (r, th) => `<span class="nw">${H(pairParts(r, th))}</span>`;
+const V = s => `<i class="v">${s}</i>`;
+const P2 = () => S.unit === 'deg' ? '360°' : '2π', P1 = () => S.unit === 'deg' ? '180°' : 'π';
+
+/* ---------- reading input ---------- */
+function parse(src) {
+  let s = String(src).toLowerCase().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(/[×·]/g, '*').replace(/÷/g, '/').replace(/π/g, 'pi');
+  let deg = false;
+  if (/(°|degrees|degree|deg)$/.test(s)) { deg = true; s = s.replace(/(°|degrees|degree|deg)$/, ''); }
+  if (!s) return null;
+  let i = 0, hasPi = false;
+  const starts = w => s.startsWith(w, i);
+  function atom() {
+    if (s[i] === '(') { i++; const v = expr(); if (s[i] !== ')') throw 0; i++; return v; }
+    if (starts('pi')) { i += 2; hasPi = true; return PI; }
+    if (starts('sqrt') || s[i] === '√') { i += s[i] === '√' ? 1 : 4; const v = atom(); if (v < 0) throw 0; return Math.sqrt(v); }
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(s.slice(i)); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]);
+  }
+  function power() { const b = atom(); if (s[i] === '^') { i++; return Math.pow(b, unary()); } return b; }
+  function unary() { if (s[i] === '-') { i++; return -unary(); } if (s[i] === '+') { i++; return unary(); } return power(); }
+  function term() {
+    let v = unary();
+    for (;;) {
+      const c = s[i];
+      if (c === '*') { i++; v *= unary(); }
+      else if (c === '/') { i++; const d = unary(); if (d === 0) throw 0; v /= d; }
+      else if (c !== undefined && (c === '(' || c === '√' || /[\d.]/.test(c) || starts('pi') || starts('sqrt'))) v *= power();
+      else break;
+    }
+    return v;
+  }
+  function expr() { let v = term(); while (s[i] === '+' || s[i] === '-') { const op = s[i++], t = term(); v = op === '+' ? v + t : v - t; } return v; }
+  try { const v = expr(); return i === s.length && isFinite(v) ? {v, hasPi, deg} : null; } catch (e) { return null; }
+}
+function readPair(rid, tid, eid) {
+  const err = $(eid); err.textContent = '';
+  const pr = parse($(rid).value), pa = parse($(tid).value);
+  const fail = (msg, id) => { err.textContent = msg; $(id).focus(); return null; };
+  if (!pr || pr.deg) return fail('Type a number for r, like −2, 1.5 or sqrt(2).', rid);
+  const r = Math.abs(pr.v) < 1e-12 ? 0 : pr.v;
+  if (Math.abs(r) > RMAX + 1e-9) return fail('Keep r between −4 and 4 so the point stays on the board.', rid);
+  if (!pa) return fail(S.unit === 'deg' ? 'Type an angle like 135, −30 or 3pi/4.' : 'Type an angle like 3pi/4, −π/6 or 2.5.', tid);
+  const th = (pa.deg || (S.unit === 'deg' && !pa.hasPi)) ? pa.v * PI / 180 : pa.v;
+  if (Math.abs(th) > 8 * PI + 1e-9) return fail(S.unit === 'deg' ? 'Keep θ between −1440° and 1440°.' : 'Keep θ between −8π and 8π.', tid);
+  return {r, th};
+}
+
+/* ---------- words ---------- */
+function quadName(p) {
+  const e = 1e-9, ax = Math.abs(p.x) < e, ay = Math.abs(p.y) < e;
+  if (ax && ay) return 'at the pole';
+  if (ay) return p.x > 0 ? 'on the positive x-axis' : 'on the negative x-axis';
+  if (ax) return p.y > 0 ? 'on the positive y-axis' : 'on the negative y-axis';
+  return 'in Quadrant ' + (p.x > 0 ? (p.y > 0 ? 'I' : 'IV') : (p.y > 0 ? 'II' : 'III'));
+}
+function dirName(th) { const q = quadName({x: Math.cos(th), y: Math.sin(th)}); return q.startsWith('in') ? 'points into ' + q.slice(3) : 'points along the ' + q.slice(7); }
+const units = a => `${rH(a)} ${Math.abs(a - 1) < 1e-12 ? 'unit' : 'units'}`;
+const capStart = () => `Start at the pole ${V('O')}, facing along the polar axis.`;
+function capTurn(th) {
+  const more = Math.abs(th) > TAU + 1e-9 ? ' That is more than one full turn.' : '';
+  return th > 0 ? `Turn counterclockwise to face ${V('θ')} = ${thH(th)}.${more}` : `${V('θ')} is negative, so turn clockwise to face ${V('θ')} = ${thH(th)}.${more}`;
+}
+const capFwd = r => `${V('r')} = ${rH(r)} is positive: walk forward ${units(r)}.`;
+const capBack = (r, th) => `${V('r')} = ${rH(r)} is negative: keep facing ${thH(th)}, but walk backward ${units(-r)}, through the pole.`;
+function capDone(r, th) {
+  const P = pt(r, th), pr = pairH(r, th);
+  if (r === 0) return `${pr} is the pole. When ${V('r')} = 0, the angle does not matter.`;
+  if (r > 0) return `${pr} lands ${quadName(P)}.`;
+  return `${V('θ')} = ${thH(th)} ${dirName(th)}. Because ${V('r')} is negative, ${pr} lands on the opposite side of the pole, ${quadName(P)}.`;
+}
+function say(html) {
+  const el = $('#say'); el.innerHTML = html;
+  const c = el.cloneNode(true); c.querySelectorAll('[aria-hidden="true"]').forEach(n => n.remove());
+  cv.setAttribute('aria-label', 'Polar grid. ' + c.textContent.replace(/\s+/g, ' ').trim());
+}
+
+/* ---------- drawing ---------- */
+function readColors() { const cs = getComputedStyle(document.documentElement); for (const k of ['bg', 'ink', 'mute', 'yellow', 'blue', 'red', 'green', 'pink', 'teal', 'gold']) C[k] = cs.getPropertyValue('--' + k).trim(); C.math = cs.getPropertyValue('--math').trim(); }
+const X = x => cx + x * sc, Y = y => cy - y * sc;
+function rgba(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
+const mfont = (px, it) => `${it ? 'italic ' : ''}${px}px ${C.math}`;
+function line(x0, y0, x1, y1, col, w, dash) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; if (dash) ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke(); ctx.restore(); }
+function head(bx, by, a, col, h) { ctx.save(); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(a - .42) * h, by - Math.sin(a - .42) * h); ctx.lineTo(bx - Math.cos(a + .42) * h, by - Math.sin(a + .42) * h); ctx.closePath(); ctx.fill(); ctx.restore(); }
+function arrowPx(ax, ay, bx, by, col, w) {
+  const a = Math.atan2(by - ay, bx - ax), L = Math.hypot(bx - ax, by - ay); if (L < 1) return;
+  const h = Math.min(w * 3.6, L * .7);
+  ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx - Math.cos(a) * h * .8, by - Math.sin(a) * h * .8); ctx.stroke(); ctx.restore();
+  head(bx, by, a, col, h);
+}
+function measure(parts, px) {
+  let w = 0;
+  for (const p of parts) {
+    if (typeof p === 'string') { ctx.font = mfont(px); w += ctx.measureText(p).width; }
+    else { ctx.font = mfont(px * .72); w += Math.max(ctx.measureText(p.n).width, ctx.measureText(p.d).width) + px * .3; }
+  }
+  return w;
+}
+function txt(s, x, y, px, col) { ctx.strokeStyle = C.bg; ctx.lineWidth = Math.max(3, px / 3.5); ctx.lineJoin = 'round'; ctx.strokeText(s, x, y); ctx.fillStyle = col; ctx.fillText(s, x, y); }
+function drawParts(parts, x, y, o) {
+  const px = o.size || fs, w = measure(parts, px);
+  let xx = o.align === 'center' ? x - w / 2 : o.align === 'right' ? x - w : x;
+  ctx.textBaseline = 'middle';
+  for (const p of parts) {
+    if (typeof p === 'string') { ctx.textAlign = 'left'; ctx.font = mfont(px, o.italic); txt(p, xx, y, px, o.color); xx += ctx.measureText(p).width; }
+    else {
+      const sp = px * .72; ctx.font = mfont(sp);
+      const fw = Math.max(ctx.measureText(p.n).width, ctx.measureText(p.d).width) + px * .3, mid = xx + fw / 2;
+      ctx.textAlign = 'center'; txt(p.n, mid, y - sp * .62, sp, o.color); txt(p.d, mid, y + sp * .7, sp, o.color);
+      ctx.save(); ctx.lineCap = 'butt'; ctx.strokeStyle = C.bg; ctx.lineWidth = Math.max(3, px / 5); ctx.beginPath(); ctx.moveTo(xx + px * .1, y); ctx.lineTo(xx + fw - px * .1, y); ctx.stroke();
+      ctx.strokeStyle = o.color; ctx.lineWidth = Math.max(1, px / 15); ctx.stroke(); ctx.restore();
+      xx += fw;
+    }
+  }
+  ctx.textAlign = 'left';
+}
+function drawGrid() {
+  ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, W);
+  for (let k = 0; k < 24; k++) { if ((k % 2 && k % 3) || k % 6 === 0) continue; const a = k * PI / 12; line(0, 0, RMAX * Math.cos(a), RMAX * Math.sin(a), rgba(C.blue, .2), u); }
+  for (let r = 1; r <= RMAX; r++) { ctx.beginPath(); ctx.arc(cx, cy, r * sc, 0, TAU); ctx.strokeStyle = rgba(C.blue, r === 1 ? .85 : .32); ctx.lineWidth = (r === 1 ? 2 : 1.2) * u; ctx.stroke(); }
+  line(-RMAX - .25, 0, RMAX + .25, 0, rgba(C.ink, .6), 1.6 * u);
+  line(0, -RMAX - .25, 0, RMAX + .25, rgba(C.ink, .6), 1.6 * u);
+  for (let r = 1; r <= RMAX; r++) drawParts([String(r)], X(r) + 4 * u, Y(0) + fs * .72, {size: fs * .8, color: C.mute});
+  for (let k = 0; k < 24; k++) {
+    if (k % 2 && k % 3) continue;
+    const a = k * PI / 12, R = RMAX + .42;
+    drawParts(S.unit === 'deg' ? [k * 15 + '°'] : thParts(a), X(R * Math.cos(a)), Y(R * Math.sin(a)), {size: fs * .82, color: C.mute, align: 'center'});
+  }
+  drawParts(['O'], X(0) - 6 * u, Y(0) + fs * .75, {size: fs * .85, color: C.mute, align: 'right', italic: true});
+}
+function dot(p, col, rad, glow) { ctx.save(); if (glow) { ctx.shadowColor = rgba(col, .9); ctx.shadowBlur = 14 * u; } ctx.fillStyle = col; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), rad, 0, TAU); ctx.fill(); ctx.restore(); }
+function ring(p, col) { ctx.save(); ctx.strokeStyle = col; ctx.lineWidth = 2.2 * u; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 14 * u, 0, TAU); ctx.stroke(); ctx.restore(); }
+function guessMark(p) {
+  const x = X(p.x), y = Y(p.y), r = 11 * u;
+  ctx.save(); ctx.strokeStyle = C.gold; ctx.lineWidth = 2.5 * u; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.moveTo(x - r * 1.6, y); ctx.lineTo(x - r * .5, y); ctx.moveTo(x + r * .5, y); ctx.lineTo(x + r * 1.6, y); ctx.moveTo(x, y - r * 1.6); ctx.lineTo(x, y - r * .5); ctx.moveTo(x, y + r * .5); ctx.lineTo(x, y + r * 1.6); ctx.stroke(); ctx.restore();
+}
+function drawArc(phi) {
+  const n = Math.max(10, Math.ceil(Math.abs(phi) / .04)), rad = a => .42 + .1 * Math.abs(a) / TAU;
+  ctx.save(); ctx.strokeStyle = C.yellow; ctx.lineWidth = 2.5 * u; ctx.beginPath();
+  let ex = 0, ey = 0;
+  for (let i = 0; i <= n; i++) { const a = phi * i / n; ex = X(rad(a) * Math.cos(a)); ey = Y(rad(a) * Math.sin(a)); i ? ctx.lineTo(ex, ey) : ctx.moveTo(ex, ey); }
+  ctx.stroke(); ctx.restore();
+  if (Math.abs(phi) > .2) {
+    const a2 = phi - Math.sign(phi) * .1, px = X(rad(a2) * Math.cos(a2)), py = Y(rad(a2) * Math.sin(a2));
+    head(ex, ey, Math.atan2(ey - py, ex - px), C.yellow, 9 * u);
+    const am = Math.abs(phi) <= TAU ? phi / 2 : phi - Math.sign(phi) * .7, rr = rad(am) + .3;
+    drawParts(['θ'], X(rr * Math.cos(am)), Y(rr * Math.sin(am)), {size: fs, color: C.yellow, align: 'center', italic: true});
+  }
+}
+function legs(px, py) {
+  if (Math.abs(px) > 1e-6) {
+    line(0, 0, px, 0, C.pink, 4 * u);
+    const far = Math.abs(px) < 1.3, lx = far ? X(px) + Math.sign(px) * 8 * u : X(px / 2);
+    drawParts(['x'], lx, Y(0) + (py >= 0 ? 1 : -1) * fs * .85, {size: fs, color: C.pink, align: far ? (px > 0 ? 'left' : 'right') : 'center', italic: true});
+  }
+  if (Math.abs(py) > 1e-6) { line(px, 0, px, py, C.green, 4 * u); drawParts(['y'], X(px) + (px >= 0 ? 9 : -9) * u, Y(py / 2), {size: fs, color: C.green, align: px >= 0 ? 'left' : 'right', italic: true}); }
+}
+function pointLabel(px, py, parts) {
+  const L = Math.hypot(px, py); let ux = Math.SQRT1_2, uy = Math.SQRT1_2;
+  if (L > 1e-6) { ux = px / L; uy = py / L; }
+  if (L > 3.2) { const vx = -uy, vy = ux; if (vy >= 0) { ux = vx; uy = vy; } else { ux = -vx; uy = -vy; } }
+  const size = fs * 1.08, w = measure(parts, size);
+  const x = X(px) + ux * size * 1.15, align = ux > .35 ? 'left' : ux < -.35 ? 'right' : 'center';
+  let left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+  left = Math.max(6, Math.min(W - 6 - w, left));
+  const y = Math.max(size, Math.min(W - size, Y(py) - uy * size * 1.3));
+  drawParts(parts, left, y, {size, color: '#ffffff'});
+}
+function draw() {
+  if (!W) return;
+  drawGrid();
+  const s = scene;
+  if (s.anchor) ring(s.anchor, C.teal);
+  if (s.target) { dot(s.target, C.teal, 8 * u, true); ring(s.target, C.teal); }
+  if (s.guess) guessMark(s.guess);
+  if (s.r === null || s.r === undefined) return;
+  const {r, th} = s, phi = th * s.turn, ca = Math.cos(th), sa = Math.sin(th);
+  if (Math.abs(phi) > 1e-4) drawArc(phi);
+  if (s.turn >= 1 && r !== 0) line(0, 0, RMAX * ca, RMAX * sa, rgba(C.yellow, .3), 1.5 * u);
+  if (s.opp > 0) line(0, 0, -RMAX * ca, -RMAX * sa, rgba(C.red, .85 * s.opp), 2 * u, [8 * u, 7 * u]);
+  const d = r * s.walk, px = d * ca, py = d * sa;
+  if (s.done && s.legs && r !== 0) legs(px, py);
+  if (s.walk > 0 && r !== 0) line(0, 0, px, py, r > 0 ? C.blue : C.red, 5 * u);
+  arrowPx(X(0), Y(0), X(Math.cos(phi)), Y(Math.sin(phi)), C.yellow, 3.5 * u);
+  if (s.done) { dot({x: px, y: py}, '#ffffff', 7 * u, true); pointLabel(px, py, pairParts(r, th)); }
+  else if (s.walk > 0) { arrowPx(X(px), Y(py), X(px + .55 * ca), Y(py + .55 * sa), C.yellow, 2.5 * u); dot({x: px, y: py}, '#ffffff', 6.5 * u, true); }
+  else dot({x: 0, y: 0}, '#ffffff', 5.5 * u);
+}
+function resize() {
+  const w = $('#boardwrap').clientWidth; if (!w) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  W = w; sc = w / (2 * HALF); cx = cy = w / 2; fs = Math.max(12, Math.min(22, w / 42)); u = Math.max(.7, Math.min(1.6, w / 600));
+  draw();
+}
+
+/* ---------- animation ---------- */
+const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+function tween(ms, fn, my) {
+  return new Promise(res => {
+    const t0 = performance.now();
+    const step = now => { if (my !== tok) return res(false); const t = Math.min(1, (now - t0) / ms); fn(t); draw(); if (t < 1) requestAnimationFrame(step); else res(true); };
+    requestAnimationFrame(step);
+  });
+}
+function finalScene(r, th, o = {}) { return {r, th, turn: 1, opp: r < 0 ? 1 : 0, walk: 1, done: true, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null}; }
+function showFinal(r, th, o = {}) { tok++; scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw(); }
+async function play(r, th, o = {}) {
+  const my = ++tok, k = SPEEDS[S.speed];
+  if (!k) { showFinal(r, th, o); return true; }
+  scene = {r, th, turn: 0, opp: 0, walk: 0, done: false, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null};
+  say(capStart());
+  if (!await tween(500 * k, () => {}, my)) return false;
+  if (th !== 0) { say(capTurn(th)); if (!await tween((700 + 420 * Math.min(Math.abs(th) / PI, 4)) * k, t => { scene.turn = ease(t); }, my)) return false; }
+  scene.turn = 1;
+  if (r < 0) { say(capBack(r, th)); if (!await tween(700 * k, t => { scene.opp = t; }, my)) return false; }
+  else if (r > 0) { say(capFwd(r)); if (!await tween(300 * k, () => {}, my)) return false; }
+  if (r !== 0 && !await tween((500 + 330 * Math.abs(r)) * k, t => { scene.walk = ease(t); }, my)) return false;
+  scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw();
+  return true;
+}
+function revealBoard() { const b = $('#say').getBoundingClientRect(); if (b.top < 0 || b.top > innerHeight * .4) $('#say').scrollIntoView({behavior: reduce ? 'auto' : 'smooth', block: 'start'}); }
+
+/* ---------- explore ---------- */
+const CLASS = [['P', 2, 9], ['Q', 1, 15], ['R', -1, 21], ['S', 2, -18]];
+const MORE = [['', -2, 4], ['', -3, -3], ['', 2, 27], ['', 0, 8]];
+const rTxt = r => T(rParts(r)), thTxt = th => T(thParts(th));
+function chips() {
+  const mk = list => list.map(([tag, r, k], i) => `<button type="button" class="chip" data-r="${r}" data-k="${k}">${tag ? `<b>${tag}</b>` : ''}${pairH(r, k * PI / 12)}</button>`).join('');
+  $('#chips-class').innerHTML = mk(CLASS); $('#chips-more').innerHTML = mk(MORE);
+}
+function argH(th) {
+  const parts = thParts(th), t = T(parts);
+  return (t.startsWith('−') || !/[π°]/.test(t)) && t !== '0' ? `(${H(parts)})` : H(parts);
+}
+function readout(v) {
+  if (!v) { $('#readout').innerHTML = '<p class="hint">Plot a point to see its x and y.</p>'; $('#names').innerHTML = '<p class="hint">Plot a point first.</p>'; return; }
+  const {r, th} = v, er = exactR(r), k = special12(th), rT = r < 0 ? `(${rH(r)})` : rH(r), ex = {};
+  const rows = ['x', 'y'].map(w => {
+    const fn = w === 'x' ? 'cos' : 'sin', val = w === 'x' ? r * Math.cos(th) : r * Math.sin(th);
+    const ec = k === null ? null : (w === 'x' ? exactCos(k) : exactSin(k));
+    let s = `<i class="v ${w}">${w}</i> = ${V('r')} ${fn} ${V('θ')} = ${rT} ${fn} ${argH(th)}`;
+    const e = exactProd(er, ec);
+    if (e) {
+      const eH = H(exactParts(ec));
+      ex[w] = H(exactParts(e));
+      s += ` = ${rT}${ec.s < 0 ? `(${eH})` : ` · ${eH}`} = <b>${ex[w]}</b>${e.b > 1 || e.c > 1 ? ` ≈ ${numStr(val)}` : ''}`;
+    } else { ex[w] = numStr(val); s += ` ≈ <b>${ex[w]}</b>`; }
+    return `<p class="eq">${s}</p>`;
+  });
+  $('#readout').innerHTML = rows.join('') + `<p class="hint">So (<i class="v x">x</i>, <i class="v y">y</i>) = <span class="nw">(${ex.x}, ${ex.y})</span>, ${quadName(pt(r, th))}.</p>`;
+  if (r === 0) { S.names = []; $('#names').innerHTML = `<p class="hint">This is the pole: (0, ${V('θ')}) is the pole for every angle ${V('θ')}.</p>`; return; }
+  S.names = [[r, th + TAU, `θ + ${P2()}`], [r, th - TAU, `θ − ${P2()}`], [-r, th + PI, `−r, θ + ${P1()}`], [-r, th - PI, `−r, θ − ${P1()}`]];
+  $('#names').innerHTML = S.names.map((n, i) => `<button type="button" class="name" data-i="${i}"><span>${pairH(n[0], n[1])}</span><small>${n[2]}</small></button>`).join('');
+}
+function sliderOut() { $('#sl-r-out').innerHTML = rH($('#sl-r').value / 4); $('#sl-t-out').innerHTML = thH($('#sl-t').value * PI / 12); }
+function syncSliders() { $('#sl-r').value = Math.max(-16, Math.min(16, Math.round(S.ex.r * 4))); $('#sl-t').value = Math.max(-24, Math.min(24, Math.round(S.ex.th / PI * 12))); sliderOut(); }
+async function plotExplore(v) {
+  if (!v) return;
+  S.ex = v; syncSliders(); readout(null); revealBoard();
+  if (await play(v.r, v.th, {legs: S.legs})) readout(v);
+}
+function fromSliders() {
+  S.ex = {r: $('#sl-r').value / 4, th: $('#sl-t').value * PI / 12};
+  $('#ex-r').value = rTxt(S.ex.r); $('#ex-th').value = thTxt(S.ex.th); $('#ex-err').textContent = '';
+  sliderOut(); showFinal(S.ex.r, S.ex.th, {legs: S.legs}); readout(S.ex);
+}
+
+/* ---------- where does it land? ---------- */
+const KS = []; for (let k = -23; k <= 30; k++) if (k !== 0 && k !== 24 && (k % 2 === 0 || k % 3 === 0)) KS.push(k);
+const L = {cur: null, guess: null, checked: false, right: 0, tried: 0};
+function randPoint() {
+  const u0 = Math.random(), pos = KS.filter(k => k > 0 && k < 24), neg = KS.filter(k => k < 0), big = KS.filter(k => k > 24);
+  const k = u0 < .65 ? pick(pos) : u0 < .9 ? pick(neg) : pick(big);
+  return {r: (Math.random() < .6 ? -1 : 1) * (1 + Math.floor(Math.random() * 4)), th: k * PI / 12};
+}
+function landScore() { $('#land-score').textContent = L.tried ? `Correct: ${L.right} of ${L.tried}` : ''; }
+function landPrompt() { $('#land-q').innerHTML = `Where does ${pairH(L.cur.r, L.cur.th)} land?`; }
+function newLand() {
+  tok++; let p; do p = randPoint(); while (L.cur && dist(pt(p.r, p.th), pt(L.cur.r, L.cur.th)) < 1e-6);
+  Object.assign(L, {cur: p, guess: null, checked: false});
+  scene = {r: null}; landPrompt();
+  say(`Where does ${pairH(p.r, p.th)} land? Tap your guess on the board.`);
+  $('#land-check').disabled = true; $('#land-show').disabled = false; $('#land-fb').innerHTML = ''; $('#land-fb').className = 'fb'; landScore(); draw();
+}
+function setGuess(g) {
+  if (S.mode !== 'land' || L.checked) return;
+  L.guess = {x: Math.max(-HALF, Math.min(HALF, g.x)), y: Math.max(-HALF, Math.min(HALF, g.y))};
+  scene = {r: null, guess: L.guess}; $('#land-check').disabled = false;
+  say(`Your guess is marked in gold. Press Check to watch where ${pairH(L.cur.r, L.cur.th)} lands.`); draw();
+}
+function landVerdict(c, g) {
+  const P = pt(c.r, c.th), tol = .45, d = dist(g, P), pr = pairH(c.r, c.th);
+  if (d <= tol) return [true, `Yes, that is the spot. ${pr} lands ${quadName(P)}.`];
+  if (dist(g, {x: -P.x, y: -P.y}) <= tol) return [false, c.r < 0 ? `You walked forward. Because ${V('r')} is negative, face ${thH(c.th)} and walk backward through the pole: the point lands ${quadName(P)}.` : `That spot is on the opposite side of the pole. ${V('r')} is positive, so walk forward along ${thH(c.th)}.`];
+  const M = pt(c.r, -c.th);
+  if (dist(M, P) > 2 * tol && dist(g, M) <= tol) return [false, c.th > 0 ? 'You turned clockwise. A positive angle turns counterclockwise from the polar axis.' : 'You turned counterclockwise. A negative angle turns clockwise from the polar axis.'];
+  return [false, `Not quite. The point lands ${quadName(P)}, about ${numStr(d, 1)} units from your guess.`];
+}
+async function landCheck() {
+  if (!L.guess || L.checked) return;
+  L.checked = true; $('#land-check').disabled = true; $('#land-show').disabled = true;
+  const c = L.cur, g = L.guess;
+  if (!await play(c.r, c.th, {guess: g})) return;
+  const [ok, msg] = landVerdict(c, g);
+  L.tried++; if (ok) L.right++;
+  $('#land-fb').className = 'fb ' + (ok ? 'good' : 'bad'); $('#land-fb').innerHTML = msg; landScore();
+}
+async function landShow() {
+  if (L.checked) return;
+  L.checked = true; $('#land-check').disabled = true; $('#land-show').disabled = true;
+  if (await play(L.cur.r, L.cur.th, {guess: L.guess})) { $('#land-fb').className = 'fb'; $('#land-fb').innerHTML = 'Press New point to try one yourself.'; }
+}
+
+/* ---------- name the point ---------- */
+const RULES = ['any', 'rneg', 'thneg', 'std'];
+const N = {src: null, T: null, rule: 'any', seen: 0, solved: 0, closed: false};
+function ruleH(id) {
+  return {any: 'Give any correct name.', rneg: `Use a negative ${V('r')}.`, thneg: `Use a negative angle ${V('θ')}.`, std: `Use ${V('r')} &gt; 0 and 0 ≤ ${V('θ')} &lt; ${P2()}.`}[id];
+}
+function nameScore() { $('#name-score').textContent = N.seen ? `Solved: ${N.solved} of ${N.seen}` : ''; }
+function newName() {
+  tok++; let p; do p = {r: 1 + Math.floor(Math.random() * 4), th: pick([0, ...KS.filter(k => k > 0 && k < 24)]) * PI / 12}; while (N.T && dist(pt(p.r, p.th), N.T) < 1e-6);
+  Object.assign(N, {src: p, T: pt(p.r, p.th), rule: pick(RULES), closed: false}); N.seen++;
+  scene = {r: null, target: N.T};
+  $('#name-rule').innerHTML = ruleH(N.rule); $('#nm-r').value = ''; $('#nm-th').value = '';
+  $('#name-err').textContent = ''; $('#name-fb').innerHTML = ''; $('#name-fb').className = 'fb'; nameScore();
+  say(`Name the teal point in polar coordinates. ${ruleH(N.rule)}`); draw();
+}
+function answerFor() {
+  const {r, th} = N.src;
+  if (N.rule === 'rneg') return {r: -r, th: th >= PI - 1e-9 ? th - PI : th + PI};
+  if (N.rule === 'thneg') return {r, th: th - TAU};
+  return {r, th};
+}
+async function nameCheck() {
+  const v = readPair('#nm-r', '#nm-th', '#name-err'); if (!v) return;
+  $('#name-fb').innerHTML = ''; $('#name-check').disabled = true;
+  const done = await play(v.r, v.th, {target: N.T});
+  $('#name-check').disabled = false; if (!done) return;
+  const P = pt(v.r, v.th), hit = dist(P, N.T) < 1e-6, e = 1e-9;
+  const ruleOK = {any: true, rneg: v.r < 0, thneg: v.th < 0, std: v.r > 0 && v.th > -e && v.th < TAU - e}[N.rule];
+  let ok = false, msg;
+  if (hit && ruleOK) {
+    ok = true; if (!N.closed) { N.solved++; N.closed = true; }
+    const o = [[-v.r, v.th + (v.th < PI ? PI : -PI)], [v.r, v.th + (v.th < 0 ? TAU : -TAU)]];
+    msg = `Yes. ${pairH(v.r, v.th)} names this point. Two other names: ${pairH(...o[0])} and ${pairH(...o[1])}.`;
+  } else if (hit) {
+    const tip = N.rule === 'rneg' || (N.rule === 'std' && v.r < 0) ? `change the sign of ${V('r')} and add or subtract ${P1()}` : N.rule === 'thneg' ? `subtract ${P2()} from your angle` : `add or subtract ${P2()} to bring ${V('θ')} into range`;
+    msg = `That lands on the point, but this one asks: ${ruleH(N.rule)} To fix it, ${tip}.`;
+  } else if (dist(P, {x: -N.T.x, y: -N.T.y}) < 1e-6) {
+    msg = `Your point is on the opposite side of the pole. Change the sign of ${V('r')}, or add ${P1()} to ${V('θ')}.`;
+  } else {
+    msg = `Your point lands ${quadName(P)}; the teal point is ${quadName(N.T)}. Count rings for the distance, and find the ray it sits on for the angle.`;
+  }
+  $('#name-fb').className = 'fb ' + (ok ? 'good' : 'bad'); $('#name-fb').innerHTML = msg; nameScore();
+}
+async function nameShow() {
+  const a = answerFor(); N.closed = true;
+  $('#nm-r').value = rTxt(a.r); $('#nm-th').value = thTxt(a.th); $('#name-err').textContent = '';
+  if (await play(a.r, a.th, {target: N.T})) { $('#name-fb').className = 'fb'; $('#name-fb').innerHTML = `One answer: ${pairH(a.r, a.th)}.`; }
+}
+
+/* ---------- modes and settings ---------- */
+function setMode(m) {
+  S.mode = m;
+  for (const id of ['explore', 'land', 'name']) { $('#t-' + id).setAttribute('aria-selected', String(id === m)); $('#p-' + id).hidden = id !== m; }
+  if (m === 'explore') { showFinal(S.ex.r, S.ex.th, {legs: S.legs}); readout(S.ex); }
+  else if (m === 'land') newLand();
+  else newName();
+}
+function setUnit(un) {
+  S.unit = un; $('#u-rad').setAttribute('aria-pressed', String(un === 'rad')); $('#u-deg').setAttribute('aria-pressed', String(un === 'deg'));
+  $('#ex-th').value = thTxt(S.ex.th); chips(); sliderOut();
+  if (S.mode === 'explore') { if (!$('#readout .hint') || $('#readout .eq')) readout(S.ex); if (scene.done) say(capDone(scene.r, scene.th)); }
+  if (S.mode === 'land' && L.cur) { landPrompt(); if (!L.checked) say(`Where does ${pairH(L.cur.r, L.cur.th)} land? Tap your guess on the board.`); else if (scene.done) say(capDone(scene.r, scene.th)); }
+  if (S.mode === 'name' && N.T) $('#name-rule').innerHTML = ruleH(N.rule);
+  draw();
+}
+
+/* ---------- events ---------- */
+$('#t-explore').onclick = () => setMode('explore');
+$('#t-land').onclick = () => setMode('land');
+$('#t-name').onclick = () => setMode('name');
+$('#u-rad').onclick = () => setUnit('rad');
+$('#u-deg').onclick = () => setUnit('deg');
+$('#speed').value = S.speed;
+$('#speed').onchange = e => { S.speed = e.target.value; };
+$('#ex-go').onclick = () => plotExplore(readPair('#ex-r', '#ex-th', '#ex-err'));
+$('#ex-again').onclick = () => plotExplore(S.ex);
+for (const id of ['#ex-r', '#ex-th']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#ex-go').click(); } });
+for (const id of ['#nm-r', '#nm-th']) $(id).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameCheck(); } });
+$('#sl-r').addEventListener('input', fromSliders);
+$('#sl-t').addEventListener('input', fromSliders);
+$('#legs').onchange = e => { S.legs = e.target.checked; if (scene.done && S.mode === 'explore') { scene.legs = S.legs; draw(); } };
+document.addEventListener('click', e => {
+  const pi = e.target.closest('.pi');
+  if (pi) { const inp = document.getElementById(pi.dataset.for); const a = inp.selectionStart ?? inp.value.length, b = inp.selectionEnd ?? a; inp.setRangeText('π', a, b, 'end'); inp.focus(); return; }
+  const ch = e.target.closest('.chip');
+  if (ch) { const r = +ch.dataset.r, th = +ch.dataset.k * PI / 12; $('#ex-r').value = rTxt(r); $('#ex-th').value = thTxt(th); $('#ex-err').textContent = ''; plotExplore({r, th}); return; }
+  const nm = e.target.closest('.name');
+  if (nm) {
+    const [r, th] = S.names[+nm.dataset.i], main = S.ex;
+    revealBoard();
+    play(r, th, {anchor: pt(main.r, main.th), final: () => `${pairH(r, th)} lands on the same point as ${pairH(main.r, main.th)}.`});
+  }
+});
+$('#land-check').onclick = landCheck;
+$('#land-next').onclick = newLand;
+$('#land-show').onclick = landShow;
+$('#name-check').onclick = nameCheck;
+$('#name-next').onclick = newName;
+$('#name-show').onclick = nameShow;
+cv.addEventListener('click', e => {
+  if (S.mode !== 'land' || L.checked) return;
+  const b = cv.getBoundingClientRect();
+  setGuess({x: (e.clientX - b.left - cx) / sc, y: (cy - (e.clientY - b.top)) / sc});
+});
+cv.addEventListener('keydown', e => {
+  if (S.mode !== 'land' || L.checked) return;
+  const m = {ArrowLeft: [-.25, 0], ArrowRight: [.25, 0], ArrowUp: [0, .25], ArrowDown: [0, -.25]}[e.key];
+  if (m) { e.preventDefault(); const g = L.guess || {x: 0, y: 0}; setGuess({x: g.x + m[0], y: g.y + m[1]}); }
+  else if (e.key === 'Enter' && L.guess) landCheck();
+});
+const fsBtn = $('#fs');
+if (!document.fullscreenEnabled) fsBtn.hidden = true;
+fsBtn.onclick = async () => { try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch (err) { fsBtn.hidden = true; } };
+document.addEventListener('fullscreenchange', () => { fsBtn.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; });
+
+/* ---------- start ---------- */
+readColors(); chips(); syncSliders(); readout(null);
+scene = {r: S.ex.r, th: S.ex.th, turn: 0, opp: 0, walk: 0, done: false, legs: S.legs};
+say(`Press <b>Plot it</b> to watch where ${pairH(S.ex.r, S.ex.th)} lands.`);
+const boardRO = new ResizeObserver(resize); boardRO.observe($('#boardwrap'));
+const kx = document.createElement('link'); kx.rel = 'stylesheet'; kx.href = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css';
+kx.onload = () => { document.fonts.ready.then(draw); }; document.head.appendChild(kx);
+if (document.fonts) { document.fonts.addEventListener('loadingdone', draw); document.fonts.ready.then(draw); }
+}
+</script>
+</body>
+</html>
