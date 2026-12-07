@@ -519,11 +519,11 @@ function tween(ms, fn, my) {
   });
 }
 function finalScene(r, th, o = {}) { return {r, th, turn: 1, opp: r < 0 ? 1 : 0, walk: 1, done: true, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null, stack: o.stack || null, cap: o.final || null}; }
-function showFinal(r, th, o = {}) { tok++; setAllBtn(!!o.stack); scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw(); }
+function showFinal(r, th, o = {}) { tok++; setAllBtn(!!(o.stack || o.keepBtn)); scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw(); }
 async function play(r, th, o = {}) {
   const my = ++tok, k = SPEEDS[S.speed];
   if (!k) { showFinal(r, th, o); return true; }
-  setAllBtn(false);
+  if (!o.keepBtn) setAllBtn(false);
   scene = {r, th, turn: 0, opp: 0, walk: 0, done: false, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null};
   say(capStart());
   if (!await tween(500 * k, () => {}, my)) return false;
@@ -571,18 +571,24 @@ function readout(v) {
   $('#names').innerHTML = S.names.slice(0, 2).map(row).join('') + '<p class="sub">With one more turn:</p>' + S.names.slice(2).map((n, i) => row(n, i + 2)).join('');
   $('#names-all').disabled = false;
 }
-function setAllBtn(on) { const b = $('#names-all'); b.textContent = on ? 'Hide the names' : 'Show all on the board'; b.setAttribute('aria-pressed', String(on)); }
-/* The names box appears only when the button is pressed; a second press, or any new plot, hides it. */
-function toggleAll() {
+function setAllBtn(on) { S.allOn = on; const b = $('#names-all'); b.textContent = on ? 'Hide the names' : 'Show all on the board'; b.setAttribute('aria-pressed', String(on)); }
+/* Only on a press: play each other name in turn (at the chosen speed), then leave the names box.
+   A second press, during the sequence or after it, or any new plot, stops it and hides the names. */
+async function toggleAll() {
   const main = S.ex;
-  if (scene.done && scene.stack) { showFinal(main.r, main.th, {legs: S.legs}); return; }
+  if (S.allOn) { showFinal(main.r, main.th, {legs: S.legs}); return; }
   const list = otherNames(main.r, main.th); if (!list.length) return;
-  const all = [[main.r, main.th], ...list];
-  revealBoard();
+  const anchor = pt(main.r, main.th), k = SPEEDS[S.speed], all = [[main.r, main.th], ...list];
+  setAllBtn(true); revealBoard();
+  for (let i = 0; i < list.length; i++) {
+    const [r, th] = list[i];
+    if (!await play(r, th, {anchor, keepBtn: true, final: () => `Name ${i + 1} of ${list.length}: ${pairH(r, th)} lands on the same point as ${pairH(main.r, main.th)}.`})) return;
+    if (k && !await tween(1000 * k, () => {}, tok)) return;
+  }
   showFinal(main.r, main.th, {legs: S.legs,
     stack: () => all.map((n, i) => i ? ['= ', ...pairParts(n[0], n[1])] : pairParts(n[0], n[1])),
-    final: () => `All five names of this point: ${all.map(n => pairH(n[0], n[1])).join(', ')}.`});
-  if (SPEEDS[S.speed]) { scene.fade = 0; tween(450, t => { scene.fade = t; }, tok); }
+    final: () => `All five names land on the same point: ${all.map(n => pairH(n[0], n[1])).join(', ')}.`});
+  if (k) { scene.fade = 0; tween(450, t => { scene.fade = t; }, tok); }
 }
 function sliderOut() { $('#sl-r-out').innerHTML = rH($('#sl-r').value / 4); $('#sl-t-out').innerHTML = thH($('#sl-t').value * PI / 12); }
 function syncSliders() { $('#sl-r').value = Math.max(-16, Math.min(16, Math.round(S.ex.r * 4))); $('#sl-t').value = Math.max(-24, Math.min(24, Math.round(S.ex.th / PI * 12))); sliderOut(); }
