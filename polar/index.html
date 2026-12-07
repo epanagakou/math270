@@ -32,7 +32,7 @@ h1{font:400 clamp(28px,3.2vw,42px)/1.05 var(--math);letter-spacing:-.01em;margin
 select{min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--edge);background:var(--panel);color:var(--ink);font:16px var(--ui)}
 .stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,390px);gap:16px 28px;align-items:start;max-width:1500px;margin:0 auto;padding:4px max(3vw,16px) 20px}
 .left{display:flex;flex-direction:column;align-items:center;gap:8px}
-.say{width:min(100%,var(--bw));min-height:2.9em;font:clamp(17px,1.45vw,23px)/1.45 var(--math);margin:0}
+.say{width:min(100%,var(--bw));min-height:4.4em;font:clamp(17px,1.45vw,23px)/1.45 var(--math);margin:0}
 .boardwrap{position:relative;width:min(100%,var(--bw));aspect-ratio:1/1}
 canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-radius:12px;touch-action:manipulation}
 .legend{width:min(100%,var(--bw));display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--mute);font-size:14px}
@@ -40,6 +40,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;border-rad
 .sw{display:inline-block;width:22px;height:4px;border-radius:2px}
 .sw.y{background:var(--yellow)}.sw.b{background:var(--blue)}.sw.p{background:var(--pink)}.sw.g{background:var(--green)}
 .sw.r{background:repeating-linear-gradient(90deg,var(--red) 0 7px,transparent 7px 11px)}
+.sw.o{width:13px;height:13px;border-radius:50%;border:2px solid var(--yellow);background:transparent}
+.sub{margin:12px 0 0!important;color:var(--mute);font-size:14px}
+#names-all{margin-top:12px;width:100%}
 .panel{display:flex;flex-direction:column;gap:14px}
 .tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .tabs button{min-height:48px;padding:6px 8px;border-radius:10px;border:1px solid var(--edge);background:transparent;color:var(--mute);font:15px/1.2 var(--ui)}
@@ -131,6 +134,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 max(3vw,16px) 24px;color:var(--m
       <span><i class="sw y"></i>angle θ</span>
       <span><i class="sw b"></i>walk forward (r &gt; 0)</span>
       <span><i class="sw r"></i>walk backward (r &lt; 0)</span>
+      <span><i class="sw o"></i>same θ with positive r</span>
       <span><i class="sw p"></i>x</span>
       <span><i class="sw g"></i>y</span>
     </div>
@@ -171,6 +175,7 @@ footer{max-width:1500px;margin:0 auto;padding:0 max(3vw,16px) 24px;color:var(--m
         <h2>Same point, other names</h2>
         <p class="hint">Tap a name to watch it land on the same point.</p>
         <div id="names"></div>
+        <button type="button" class="btn" id="names-all" disabled>Show all on the board</button>
       </div>
     </div>
 
@@ -324,7 +329,6 @@ function quadName(p) {
   if (ax) return p.y > 0 ? 'on the positive y-axis' : 'on the negative y-axis';
   return 'in Quadrant ' + (p.x > 0 ? (p.y > 0 ? 'I' : 'IV') : (p.y > 0 ? 'II' : 'III'));
 }
-function dirName(th) { const q = quadName({x: Math.cos(th), y: Math.sin(th)}); return q.startsWith('in') ? 'points into ' + q.slice(3) : 'points along the ' + q.slice(7); }
 const units = a => `${rH(a)} ${Math.abs(a - 1) < 1e-12 ? 'unit' : 'units'}`;
 const capStart = () => `Start at the pole ${V('O')}, facing along the polar axis.`;
 function capTurn(th) {
@@ -332,12 +336,25 @@ function capTurn(th) {
   return th > 0 ? `Turn counterclockwise to face ${V('θ')} = ${thH(th)}.${more}` : `${V('θ')} is negative, so turn clockwise to face ${V('θ')} = ${thH(th)}.${more}`;
 }
 const capFwd = r => `${V('r')} = ${rH(r)} is positive: walk forward ${units(r)}.`;
-const capBack = (r, th) => `${V('r')} = ${rH(r)} is negative: keep facing ${thH(th)}, but walk backward ${units(-r)}, through the pole.`;
-function capDone(r, th) {
+const capBack = (r, th) => `${V('r')} = ${rH(r)} is negative. With positive ${V('r')}, ${pairH(-r, th)} would land at the hollow circle. Instead, keep facing ${thH(th)} and walk backward ${units(-r)}, through the pole.`;
+/* Other names, in the order of the class key: first θ ∓ 2π and (−r, θ ∓ π) kept near 0 to 2π, then one more turn. */
+function otherNames(r, th) {
+  if (r === 0) return [];
+  const e = 1e-9, up = th <= e, half = th >= PI - e;
+  return [
+    [r, up ? th + TAU : th - TAU, `θ ${up ? '+' : '−'} ${P2()}`],
+    [-r, half ? th - PI : th + PI, `−r, θ ${half ? '−' : '+'} ${P1()}`],
+    [r, up ? th - TAU : th + TAU, `θ ${up ? '−' : '+'} ${P2()}`],
+    [-r, half ? th + PI : th - PI, `−r, θ ${half ? '+' : '−'} ${P1()}`]
+  ];
+}
+function capDone(r, th, names) {
   const P = pt(r, th), pr = pairH(r, th);
   if (r === 0) return `${pr} is the pole. When ${V('r')} = 0, the angle does not matter.`;
-  if (r > 0) return `${pr} lands ${quadName(P)}.`;
-  return `${V('θ')} = ${thH(th)} ${dirName(th)}. Because ${V('r')} is negative, ${pr} lands on the opposite side of the pole, ${quadName(P)}.`;
+  const o = names ? otherNames(r, th) : [];
+  const tail = o.length ? ` Other names: ${pairH(o[0][0], o[0][1])} and ${pairH(o[1][0], o[1][1])}.` : '';
+  if (r > 0) return `${pr} lands ${quadName(P)}.${tail}`;
+  return `${pairH(-r, th)}, the hollow circle, is ${quadName(pt(-r, th))}. Because ${V('r')} is negative, ${pr} lands on the opposite side of the pole, ${quadName(P)}.${tail}`;
 }
 function say(html) {
   const el = $('#say'); el.innerHTML = html;
@@ -425,16 +442,29 @@ function legs(px, py) {
   }
   if (Math.abs(py) > 1e-6) { line(px, 0, px, py, C.green, 4 * u); drawParts(['y'], X(px) + (px >= 0 ? 9 : -9) * u, Y(py / 2), {size: fs, color: C.green, align: px >= 0 ? 'left' : 'right', italic: true}); }
 }
-function pointLabel(px, py, parts) {
+function pointLabel(px, py, parts, col = '#ffffff', k = 1.08) {
   const L = Math.hypot(px, py); let ux = Math.SQRT1_2, uy = Math.SQRT1_2;
   if (L > 1e-6) { ux = px / L; uy = py / L; }
   if (L > 3.2) { const vx = -uy, vy = ux; if (vy >= 0) { ux = vx; uy = vy; } else { ux = -vx; uy = -vy; } }
-  const size = fs * 1.08, w = measure(parts, size);
+  const size = fs * k, w = measure(parts, size);
   const x = X(px) + ux * size * 1.15, align = ux > .35 ? 'left' : ux < -.35 ? 'right' : 'center';
   let left = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
   left = Math.max(6, Math.min(W - 6 - w, left));
   const y = Math.max(size, Math.min(W - size, Y(py) - uy * size * 1.3));
-  drawParts(parts, left, y, {size, color: '#ffffff'});
+  drawParts(parts, left, y, {size, color: col});
+}
+function drawStack(px, py, lines) {
+  const size = fs * .95, lh = size * 2.1, pad = size * .6;
+  const w = Math.max(...lines.map(l => measure(l, size))) + 2 * pad, h = lines.length * lh + pad;
+  let left = px >= 0 ? X(px) + 18 * u : X(px) - 18 * u - w;
+  if (left + w > W - 4) left = X(px) - 18 * u - w;
+  if (left < 4) left = X(px) + 18 * u;
+  left = Math.max(4, Math.min(W - 4 - w, left));
+  const top = Math.max(4, Math.min(W - 4 - h, Y(py) - h / 2));
+  ctx.save(); ctx.fillStyle = rgba(C.bg, .9); ctx.strokeStyle = rgba(C.teal, .6); ctx.lineWidth = 1.5 * u; ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(left, top, w, h, 8 * u); else ctx.rect(left, top, w, h);
+  ctx.fill(); ctx.stroke(); ctx.restore();
+  lines.forEach((l, i) => drawParts(l, left + pad, top + pad / 2 + lh * (i + .5), {size, color: i ? C.teal : '#ffffff'}));
 }
 function draw() {
   if (!W) return;
@@ -449,10 +479,16 @@ function draw() {
   if (s.turn >= 1 && r !== 0) line(0, 0, RMAX * ca, RMAX * sa, rgba(C.yellow, .3), 1.5 * u);
   if (s.opp > 0) line(0, 0, -RMAX * ca, -RMAX * sa, rgba(C.red, .85 * s.opp), 2 * u, [8 * u, 7 * u]);
   const d = r * s.walk, px = d * ca, py = d * sa;
+  if (r < 0 && s.opp > 0) {
+    const gx = -r * ca, gy = -r * sa;
+    ctx.save(); ctx.globalAlpha = s.opp; ctx.strokeStyle = C.yellow; ctx.lineWidth = 2.2 * u;
+    ctx.beginPath(); ctx.arc(X(gx), Y(gy), 7 * u, 0, TAU); ctx.stroke();
+    pointLabel(gx, gy, pairParts(-r, th), C.yellow, .95); ctx.restore();
+  }
   if (s.done && s.legs && r !== 0) legs(px, py);
   if (s.walk > 0 && r !== 0) line(0, 0, px, py, r > 0 ? C.blue : C.red, 5 * u);
   arrowPx(X(0), Y(0), X(Math.cos(phi)), Y(Math.sin(phi)), C.yellow, 3.5 * u);
-  if (s.done) { dot({x: px, y: py}, '#ffffff', 7 * u, true); pointLabel(px, py, pairParts(r, th)); }
+  if (s.done) { dot({x: px, y: py}, '#ffffff', 7 * u, true); if (s.stack) drawStack(px, py, s.stack()); else pointLabel(px, py, pairParts(r, th)); }
   else if (s.walk > 0) { arrowPx(X(px), Y(py), X(px + .55 * ca), Y(py + .55 * sa), C.yellow, 2.5 * u); dot({x: px, y: py}, '#ffffff', 6.5 * u, true); }
   else dot({x: 0, y: 0}, '#ffffff', 5.5 * u);
 }
@@ -473,7 +509,7 @@ function tween(ms, fn, my) {
     requestAnimationFrame(step);
   });
 }
-function finalScene(r, th, o = {}) { return {r, th, turn: 1, opp: r < 0 ? 1 : 0, walk: 1, done: true, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null}; }
+function finalScene(r, th, o = {}) { return {r, th, turn: 1, opp: r < 0 ? 1 : 0, walk: 1, done: true, legs: !!o.legs, anchor: o.anchor || null, target: o.target || null, guess: o.guess || null, stack: o.stack || null, cap: o.final || null}; }
 function showFinal(r, th, o = {}) { tok++; scene = finalScene(r, th, o); say(o.final ? o.final() : capDone(r, th)); draw(); }
 async function play(r, th, o = {}) {
   const my = ++tok, k = SPEEDS[S.speed];
@@ -504,7 +540,7 @@ function argH(th) {
   return (t.startsWith('−') || !/[π°]/.test(t)) && t !== '0' ? `(${H(parts)})` : H(parts);
 }
 function readout(v) {
-  if (!v) { $('#readout').innerHTML = '<p class="hint">Plot a point to see its x and y.</p>'; $('#names').innerHTML = '<p class="hint">Plot a point first.</p>'; return; }
+  if (!v) { $('#readout').innerHTML = '<p class="hint">Plot a point to see its x and y.</p>'; $('#names').innerHTML = '<p class="hint">Plot a point first.</p>'; $('#names-all').disabled = true; return; }
   const {r, th} = v, er = exactR(r), k = special12(th), rT = r < 0 ? `(${rH(r)})` : rH(r), ex = {};
   const rows = ['x', 'y'].map(w => {
     const fn = w === 'x' ? 'cos' : 'sin', val = w === 'x' ? r * Math.cos(th) : r * Math.sin(th);
@@ -519,21 +555,38 @@ function readout(v) {
     return `<p class="eq">${s}</p>`;
   });
   $('#readout').innerHTML = rows.join('') + `<p class="hint">So (<i class="v x">x</i>, <i class="v y">y</i>) = <span class="nw">(${ex.x}, ${ex.y})</span>, ${quadName(pt(r, th))}.</p>`;
-  if (r === 0) { S.names = []; $('#names').innerHTML = `<p class="hint">This is the pole: (0, ${V('θ')}) is the pole for every angle ${V('θ')}.</p>`; return; }
-  S.names = [[r, th + TAU, `θ + ${P2()}`], [r, th - TAU, `θ − ${P2()}`], [-r, th + PI, `−r, θ + ${P1()}`], [-r, th - PI, `−r, θ − ${P1()}`]];
-  $('#names').innerHTML = S.names.map((n, i) => `<button type="button" class="name" data-i="${i}"><span>${pairH(n[0], n[1])}</span><small>${n[2]}</small></button>`).join('');
+  if (r === 0) { S.names = []; $('#names').innerHTML = `<p class="hint">This is the pole: (0, ${V('θ')}) is the pole for every angle ${V('θ')}.</p>`; $('#names-all').disabled = true; return; }
+  S.names = otherNames(r, th);
+  const row = (n, i) => `<button type="button" class="name" data-i="${i}"><span>${pairH(n[0], n[1])}</span><small>${n[2]}</small></button>`;
+  $('#names').innerHTML = S.names.slice(0, 2).map(row).join('') + '<p class="sub">With one more turn:</p>' + S.names.slice(2).map((n, i) => row(n, i + 2)).join('');
+  $('#names-all').disabled = false;
+}
+async function showAll() {
+  const main = S.ex, list = otherNames(main.r, main.th); if (!list.length) return;
+  const anchor = pt(main.r, main.th), k = SPEEDS[S.speed];
+  revealBoard();
+  for (let i = 0; i < list.length; i++) {
+    const [r, th] = list[i];
+    if (!await play(r, th, {anchor, final: () => `Name ${i + 1} of ${list.length}: ${pairH(r, th)} lands on the same point as ${pairH(main.r, main.th)}.`})) return;
+    if (k && !await tween(1000 * k, () => {}, tok)) return;
+  }
+  const all = [[main.r, main.th], ...list];
+  showFinal(main.r, main.th, {legs: S.legs,
+    stack: () => all.map((n, i) => i ? ['= ', ...pairParts(n[0], n[1])] : pairParts(n[0], n[1])),
+    final: () => `All five names land on the same point: ${all.map(n => pairH(n[0], n[1])).join(', ')}.`});
 }
 function sliderOut() { $('#sl-r-out').innerHTML = rH($('#sl-r').value / 4); $('#sl-t-out').innerHTML = thH($('#sl-t').value * PI / 12); }
 function syncSliders() { $('#sl-r').value = Math.max(-16, Math.min(16, Math.round(S.ex.r * 4))); $('#sl-t').value = Math.max(-24, Math.min(24, Math.round(S.ex.th / PI * 12))); sliderOut(); }
 async function plotExplore(v) {
   if (!v) return;
   S.ex = v; syncSliders(); readout(null); revealBoard();
-  if (await play(v.r, v.th, {legs: S.legs})) readout(v);
+  if (await play(v.r, v.th, {legs: S.legs, final: () => capDone(v.r, v.th, true)})) readout(v);
 }
 function fromSliders() {
   S.ex = {r: $('#sl-r').value / 4, th: $('#sl-t').value * PI / 12};
   $('#ex-r').value = rTxt(S.ex.r); $('#ex-th').value = thTxt(S.ex.th); $('#ex-err').textContent = '';
-  sliderOut(); showFinal(S.ex.r, S.ex.th, {legs: S.legs}); readout(S.ex);
+  const {r, th} = S.ex;
+  sliderOut(); showFinal(r, th, {legs: S.legs, final: () => capDone(r, th, true)}); readout(S.ex);
 }
 
 /* ---------- where does it land? ---------- */
@@ -635,15 +688,16 @@ async function nameShow() {
 function setMode(m) {
   S.mode = m;
   for (const id of ['explore', 'land', 'name']) { $('#t-' + id).setAttribute('aria-selected', String(id === m)); $('#p-' + id).hidden = id !== m; }
-  if (m === 'explore') { showFinal(S.ex.r, S.ex.th, {legs: S.legs}); readout(S.ex); }
+  if (m === 'explore') { const {r, th} = S.ex; showFinal(r, th, {legs: S.legs, final: () => capDone(r, th, true)}); readout(S.ex); }
   else if (m === 'land') newLand();
   else newName();
 }
 function setUnit(un) {
   S.unit = un; $('#u-rad').setAttribute('aria-pressed', String(un === 'rad')); $('#u-deg').setAttribute('aria-pressed', String(un === 'deg'));
   $('#ex-th').value = thTxt(S.ex.th); chips(); sliderOut();
-  if (S.mode === 'explore') { if (!$('#readout .hint') || $('#readout .eq')) readout(S.ex); if (scene.done) say(capDone(scene.r, scene.th)); }
-  if (S.mode === 'land' && L.cur) { landPrompt(); if (!L.checked) say(`Where does ${pairH(L.cur.r, L.cur.th)} land? Tap your guess on the board.`); else if (scene.done) say(capDone(scene.r, scene.th)); }
+  if (S.mode === 'explore' && $('#readout .eq')) readout(S.ex);
+  if (S.mode === 'land' && L.cur) { landPrompt(); if (!L.checked) say(`Where does ${pairH(L.cur.r, L.cur.th)} land? Tap your guess on the board.`); }
+  if (scene.done) say(scene.cap ? scene.cap() : capDone(scene.r, scene.th));
   if (S.mode === 'name' && N.T) $('#name-rule').innerHTML = ruleH(N.rule);
   draw();
 }
@@ -675,6 +729,7 @@ document.addEventListener('click', e => {
     play(r, th, {anchor: pt(main.r, main.th), final: () => `${pairH(r, th)} lands on the same point as ${pairH(main.r, main.th)}.`});
   }
 });
+$('#names-all').onclick = showAll;
 $('#land-check').onclick = landCheck;
 $('#land-next').onclick = newLand;
 $('#land-show').onclick = landShow;
